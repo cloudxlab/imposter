@@ -5,6 +5,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Imposter</title>
 <meta name="description" content="A pass-the-phone party word game for 3 to 20 players. Everyone secretly sees the same word except the imposter, who must bluff through a round of clues before the group votes.">
+<meta name="theme-color" content="#ffd23f">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="canonical" href="https://imposters.party/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Imposter">
+<meta property="og:title" content="Imposter: the pass-the-phone party word game">
+<meta property="og:description" content="Everyone gets the secret word except one. Bluff, give clues, vote out the fake. Free, for 3 to 20 players, on one phone.">
+<meta property="og:url" content="https://imposters.party/">
+<meta property="og:image" content="https://imposters.party/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Imposter: a hooded spy on a yellow card with the tagline Everyone gets the secret word except one.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Imposter: the pass-the-phone party word game">
+<meta name="twitter:description" content="Everyone gets the secret word except one. Bluff, give clues, vote out the fake.">
+<meta name="twitter:image" content="https://imposters.party/og.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -26,7 +45,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <style>
 main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
-.top h1{font-size:clamp(32px,9vw,46px)}
+.top h1{font-size:clamp(22px,6.6vw,46px);white-space:nowrap}
+.top .row{gap:6px;flex:none}
+.top button{padding:6px 12px;font-size:15px;border-width:2px}
 .panel{background:var(--card);border:3px solid var(--line);border-radius:22px;padding:18px;box-shadow:0 6px 0 var(--line)}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:12px;align-items:center;margin-bottom:18px}
 .hero p{margin:0;font-size:17px}
@@ -71,7 +92,8 @@ input[type=text],select{width:100%;min-height:44px;border:3px solid var(--line);
 .tag{display:inline-block;background:var(--ink);color:var(--bg);border-radius:99px;padding:2px 12px;font-weight:600;font-size:14px}
 </style>
 <main>
-  <div class="top"><h1>Imposter</h1><button class="ghost" id="scoreBtn" type="button">Scores</button></div>
+  <div class="top"><h1>Imposter</h1><div class="row" style="flex-wrap:nowrap"><button class="ghost" id="setupBtn" type="button" hidden>Setup</button><button class="ghost" id="scoreBtn" type="button">Scores</button></div></div>
+  <div class="conf" id="leave" hidden style="margin-bottom:14px"><p><b>End this round and go to setup?</b> Scores are kept. This round earns no points.</p><div class="row"><button type="button" class="yes" id="leaveY">End round</button><button type="button" id="leaveN">Cancel</button></div></div>
   <div id="app"></div>
 </main>
 <div class="toast" id="toast" role="status" hidden>Game saved. Press back again to exit.</div>
@@ -103,6 +125,7 @@ const players=()=>S.names.map((n,i)=>n.trim()||`Player ${i+1}`);
 
 function render(){
  clearInterval(tick);tick=null;
+ $('#setupBtn').hidden=S.screen==='setup';$('#leave').hidden=true;
  ({setup,reveal,discuss,vote,result,scores})[S.screen]();
  save();
  const sk=$('#skip');
@@ -214,6 +237,13 @@ function scores(){
  $('#b').onclick=()=>{S.screen=S.back||'setup';render()};
  $('#r').onclick=()=>{S.scores={};save();render()};
 }
+// Setup button: go to player and game settings from anywhere. Mid-round it asks first.
+const midRound=()=>{const R=S.round,sc=S.screen==='scores'?S.back:S.screen;
+ return !!R&&(['reveal','discuss','vote'].includes(sc)||(sc==='result'&&!R.scored&&R.guessed===null))};
+const toSetup=()=>{S.round=null;S.screen='setup';render()};
+$('#setupBtn').onclick=()=>{if(midRound()){$('#leave').hidden=false;$('#leaveN').focus()}else toSetup()};
+$('#leaveN').onclick=()=>{$('#leave').hidden=true;$('#setupBtn').focus()};
+$('#leaveY').onclick=toSetup;
 $('#scoreBtn').onclick=()=>{if(S.screen!=='scores'){S.back=S.screen;S.screen='scores';render()}};
 S=fresh();render();
 
@@ -227,6 +257,7 @@ const disarmExit=()=>{clearTimeout(exitTimer);exitTimer=null;toast.hidden=true};
 history.replaceState(null,'');arm();
 addEventListener('popstate',()=>{
  if(exitTimer){disarmExit();save();return} // second press: let the browser leave
+ if(!$('#leave').hidden){$('#leaveN').click();arm();return}
  const R=S.round;
  if(S.screen==='scores'){S.screen=S.back&&S.back!=='scores'?S.back:'setup';render();arm();return}
  if(S.screen==='reveal'&&R?.shown){R.shown=false;render();arm();return}
