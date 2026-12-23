@@ -66,12 +66,15 @@ input[type=text],select{width:100%;min-height:44px;border:3px solid var(--line);
 .conf p{margin:0 0 10px;font-size:15px}
 .conf .row{justify-content:center}
 .conf .yes{background:var(--red);color:#fff}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:600;font-size:15px;box-shadow:0 4px 0 var(--red);z-index:9;white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
+.toast[hidden]{display:none}
 .tag{display:inline-block;background:var(--ink);color:var(--bg);border-radius:99px;padding:2px 12px;font-weight:600;font-size:14px}
 </style>
 <main>
   <div class="top"><h1>Imposter</h1><button class="ghost" id="scoreBtn" type="button">Scores</button></div>
   <div id="app"></div>
 </main>
+<div class="toast" id="toast" role="status" hidden>Game saved. Press back again to exit.</div>
 <script>
 {
 const SPY=`<svg viewBox="0 0 120 130" role="img" aria-label="Hooded spy with glowing eyes"><path d="M60 8C30 8 14 34 14 62v58h92V62C106 34 90 8 60 8z" fill="#17140d"/><path d="M60 30c-18 0-30 15-30 34s12 30 30 30 30-11 30-30-12-34-30-34z" fill="#3a3320"/><ellipse cx="48" cy="62" rx="7" ry="4" fill="#ffd23f"/><ellipse cx="72" cy="62" rx="7" ry="4" fill="#ffd23f"/><path d="M22 120c6-18 20-26 38-26s32 8 38 26z" fill="#e5383b"/><text x="60" y="118" text-anchor="middle" font-family="Bungee,sans-serif" font-size="20" fill="#fff">?</text></svg>`;
@@ -213,6 +216,30 @@ function scores(){
 }
 $('#scoreBtn').onclick=()=>{if(S.screen!=='scores'){S.back=S.screen;S.screen='scores';render()}};
 S=fresh();render();
+
+// Back button: step back inside the game first; at the top level, ask for a
+// second press to leave. The game is saved on every change, so leaving and
+// reopening the page resumes where you were.
+const toast=$('#toast');
+let exitTimer=null;
+const arm=()=>{if(!history.state?.imposter)history.pushState({imposter:1},'')};
+const disarmExit=()=>{clearTimeout(exitTimer);exitTimer=null;toast.hidden=true};
+history.replaceState(null,'');arm();
+addEventListener('popstate',()=>{
+ if(exitTimer){disarmExit();save();return} // second press: let the browser leave
+ const R=S.round;
+ if(S.screen==='scores'){S.screen=S.back&&S.back!=='scores'?S.back:'setup';render();arm();return}
+ if(S.screen==='reveal'&&R?.shown){R.shown=false;render();arm();return}
+ if(S.screen==='vote'){S.screen='discuss';render();arm();return}
+ const conf=$('#conf');if(conf&&!conf.hidden){$('#skipN').click();arm();return}
+ save();toast.hidden=false;
+ exitTimer=setTimeout(()=>{disarmExit();arm()},2500);
+});
+// Save when the page is hidden or closed, and never leave a secret on screen.
+const park=()=>{if(S.screen==='reveal'&&S.round?.shown){S.round.shown=false;render()}save()};
+addEventListener('pagehide',park);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)park()});
+addEventListener('pageshow',e=>{if(e.persisted){disarmExit();arm();render()}});
 }
 </script>
 </body>
