@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Imposter</title>
+<meta name="description" content="A pass-the-phone party word game for 3 to 20 players. Everyone secretly sees the same word except the imposter, who must bluff through a round of clues before the group votes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#17140d);--ink:light-dark(#17140d,#fff4cc);--card:light-dark(#fffaf0,#262116);--red:#e5383b;--line:light-dark(#17140d,#ffd23f);--mute:light-dark(#5b4f2c,#c9bb8a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2{font-family:Bungee,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border:3px solid var(--line);background:var(--card);border-radius:14px;padding:10px 18px;font-weight:800}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.big{background:var(--red);color:#fff;border-color:var(--line);font-size:19px;width:100%;padding:16px;box-shadow:0 5px 0 var(--line)}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 var(--line)}
+.ghost{background:transparent}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.top h1{font-size:clamp(32px,9vw,46px)}
+.panel{background:var(--card);border:3px solid var(--line);border-radius:22px;padding:18px;box-shadow:0 6px 0 var(--line)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:12px;align-items:center;margin-bottom:18px}
+.hero p{margin:0;font-size:17px}
+label{font-weight:600;display:block;margin:14px 0 6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=text],select{width:100%;min-height:44px;border:3px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--bg)}
+.names{display:grid;gap:8px}
+.names .row{flex-wrap:nowrap}
+.names input{flex:1}
+.x{padding:0;width:44px;flex:none}
+.step{display:flex;align-items:center;gap:10px}
+.step b{min-width:2ch;text-align:center;font-size:20px}
+.step button{width:44px;padding:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{padding:8px 14px;font-weight:600}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tog{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:600}
+.tog input{width:24px;height:24px;accent-color:var(--red)}
+.small{font-size:14px;color:var(--mute);margin:8px 0 0}
+.center{text-align:center}
+.who{font-size:clamp(30px,8vw,42px);margin:6px 0 16px}
+.secret{min-height:230px;display:grid;place-items:center;border:3px dashed var(--line);border-radius:18px;padding:18px;margin-bottom:16px;user-select:none}
+.secret.on{border-style:solid;background:var(--bg)}
+.secret .w{font-family:Bungee,sans-serif;font-size:clamp(30px,9vw,44px);line-height:1.1;overflow-wrap:anywhere}
+.secret .imp{color:var(--red)}
+.timer{font-family:Bungee,sans-serif;font-size:clamp(56px,18vw,96px);line-height:1;margin:10px 0}
+.timer.low{color:var(--red)}
+.vote{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:14px 0}
+.vote button[aria-pressed=true]{background:var(--red);color:#fff}
+.score{width:100%;border-collapse:collapse;margin-top:8px}
+.score td{padding:8px 4px;border-bottom:2px solid color-mix(in srgb,var(--line) 25%,transparent)}
+.score td:last-child{text-align:end;font-weight:800;font-size:18px}
+.gap{display:grid;gap:10px;margin-top:16px}
+.skipw{text-align:center;margin-top:14px}
+.skip{border:0;background:none;min-height:36px;padding:4px 10px;font-size:14px;font-weight:600;color:var(--mute);text-decoration:underline}
+.conf{border:2px solid var(--red);border-radius:14px;padding:12px;background:var(--card);text-align:center}
+.conf p{margin:0 0 10px;font-size:15px}
+.conf .row{justify-content:center}
+.conf .yes{background:var(--red);color:#fff}
+.tag{display:inline-block;background:var(--ink);color:var(--bg);border-radius:99px;padding:2px 12px;font-weight:600;font-size:14px}
+</style>
+<main>
+  <div class="top"><h1>Imposter</h1><button class="ghost" id="scoreBtn" type="button">Scores</button></div>
+  <div id="app"></div>
+</main>
+<script>
+{
+const SPY=`<svg viewBox="0 0 120 130" role="img" aria-label="Hooded spy with glowing eyes"><path d="M60 8C30 8 14 34 14 62v58h92V62C106 34 90 8 60 8z" fill="#17140d"/><path d="M60 30c-18 0-30 15-30 34s12 30 30 30 30-11 30-30-12-34-30-34z" fill="#3a3320"/><ellipse cx="48" cy="62" rx="7" ry="4" fill="#ffd23f"/><ellipse cx="72" cy="62" rx="7" ry="4" fill="#ffd23f"/><path d="M22 120c6-18 20-26 38-26s32 8 38 26z" fill="#e5383b"/><text x="60" y="118" text-anchor="middle" font-family="Bungee,sans-serif" font-size="20" fill="#fff">?</text></svg>`;
+const W={
+ Animals:[["Penguin","cold"],["Giraffe","tall"],["Octopus","arms"],["Kangaroo","jump"],["Owl","night"],["Shark","fin"],["Elephant","trunk"],["Bee","buzz"],["Camel","desert"],["Parrot","talk"],["Snail","slow"],["Wolf","pack"],["Dolphin","clever"],["Peacock","feathers"],["Bat","cave"]],
+ Food:[["Pizza","slice"],["Sushi","rice"],["Pancakes","breakfast"],["Taco","shell"],["Popcorn","movie"],["Ice cream","cone"],["Samosa","fried"],["Spaghetti","twirl"],["Burger","bun"],["Watermelon","seeds"],["Croissant","flaky"],["Dumplings","steam"],["Curry","spice"],["Chocolate","sweet"],["Poutine","gravy"]],
+ Places:[["Airport","gate"],["Library","quiet"],["Beach","sand"],["Hospital","waiting"],["Casino","luck"],["Zoo","cages"],["Space station","float"],["Cinema","dark"],["Submarine","deep"],["Gym","sweat"],["Castle","walls"],["Supermarket","aisle"],["Haunted house","boo"],["Campsite","tent"],["Ski resort","lift"]],
+ Jobs:[["Firefighter","hose"],["Dentist","drill"],["Pilot","sky"],["Chef","kitchen"],["Teacher","class"],["Astronaut","helmet"],["Magician","trick"],["Plumber","pipes"],["Detective","clue"],["Farmer","field"],["Barber","scissors"],["Lifeguard","whistle"],["Librarian","shelf"],["Mail carrier","route"],["Judge","gavel"]],
+ Things:[["Umbrella","rain"],["Toothbrush","morning"],["Candle","wax"],["Mirror","reflect"],["Backpack","straps"],["Ladder","climb"],["Headphones","ears"],["Clock","tick"],["Pillow","soft"],["Scissors","cut"],["Balloon","pop"],["Key","lock"],["Telescope","stars"],["Bicycle","pedal"],["Compass","north"]],
+ Sports:[["Basketball","hoop"],["Hockey","ice"],["Tennis","net"],["Swimming","lanes"],["Cricket","wicket"],["Skiing","slope"],["Boxing","gloves"],["Golf","hole"],["Surfing","wave"],["Archery","target"],["Bowling","pins"],["Chess","checkmate"],["Yoga","mat"],["Marathon","miles"],["Volleyball","spike"]]
+};
+const CATS=Object.keys(W);
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S, tick=null;
+const save=()=>{try{localStorage.setItem('imposter-setup',JSON.stringify(S))}catch(e){}};
+const fresh=()=>{let d={};try{d=JSON.parse(localStorage.getItem('imposter-setup')||'{}')||{}}catch(e){}
+ let screen=d.screen||'setup';
+ if(!['setup','reveal','discuss','vote','result','scores'].includes(screen)||(screen!=='setup'&&screen!=='scores'&&!d.round))screen='setup';
+ if(d.round)d.round.shown=false; // never reopen on a visible secret
+ return {screen,back:d.back||'setup',names:d.names||['Player 1','Player 2','Player 3','Player 4'],imps:d.imps||1,cats:(d.cats||[]).filter(c=>W[c]).length?d.cats.filter(c=>W[c]):CATS.slice(),hint:d.hint??true,mins:d.mins||3,scores:d.scores||{},round:d.round||null}};
+const SKIP=`<div class="skipw"><button type="button" class="skip" id="skip">Skip round</button><div class="conf" id="conf" hidden><p><b>Skip this round?</b> A new word and imposter are picked. No points are awarded.</p><div class="row"><button type="button" class="yes" id="skipY">Skip</button><button type="button" id="skipN">Cancel</button></div></div></div>`;
+const rand=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const players=()=>S.names.map((n,i)=>n.trim()||`Player ${i+1}`);
+
+function render(){
+ clearInterval(tick);tick=null;
+ ({setup,reveal,discuss,vote,result,scores})[S.screen]();
+ save();
+ const sk=$('#skip');
+ if(sk){const cf=$('#conf');
+  sk.onclick=()=>{cf.hidden=false;sk.hidden=true;$('#skipN').focus()};
+  $('#skipN').onclick=()=>{cf.hidden=true;sk.hidden=false;sk.focus()};
+  $('#skipY').onclick=start;}
+ window.scrollTo?.(0,0);
+}
+function setup(){
+ const maxImp=Math.max(1,Math.floor((S.names.length-1)/2));
+ if(S.imps>maxImp)S.imps=maxImp;
+ app.innerHTML=`<div class="hero"><p><b>Everyone gets the secret word except the imposter.</b> Take turns giving a one-word clue, then vote out the bluffer.</p>${SPY}</div>
+ <div class="panel">
+  <h2 style="font-size:22px">Players <span class="tag">${S.names.length}</span></h2>
+  <div class="names" style="margin-top:12px">${S.names.map((n,i)=>`<div class="row"><input type="text" id="n${i}" data-i="${i}" value="${esc(n)}" aria-label="Player ${i+1} name" maxlength="20"><button class="x" type="button" data-del="${i}" aria-label="Remove player" ${S.names.length<=3?'disabled':''}>✕</button></div>`).join('')}</div>
+  <div class="row" style="margin-top:10px"><button type="button" id="add" ${S.names.length>=20?'disabled':''}>+ Add player</button></div>
+  <label>Imposters</label>
+  <div class="step"><button type="button" id="impM" aria-label="Fewer imposters">−</button><b>${S.imps}</b><button type="button" id="impP" aria-label="More imposters">+</button><span class="small" style="margin:0">max ${maxImp}</span></div>
+  <label>Categories</label>
+  <div class="chips">${CATS.map(c=>`<button type="button" data-cat="${c}" aria-pressed="${S.cats.includes(c)}">${c}</button>`).join('')}</div>
+  <label>Discussion timer</label>
+  <div class="step"><button type="button" id="minM" aria-label="Less time">−</button><b>${S.mins}</b><button type="button" id="minP" aria-label="More time">+</button><span class="small" style="margin:0">minutes</span></div>
+  <label class="tog"><input type="checkbox" id="hint" ${S.hint?'checked':''}> Give the imposter a vague hint</label>
+  <div class="gap"><button class="big" type="button" id="go">Start round</button></div>
+ </div>`;
+ app.querySelectorAll('[data-i]').forEach(e=>e.oninput=()=>{S.names[e.dataset.i]=e.value;save()});
+ app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{S.names.splice(+b.dataset.del,1);save();render()});
+ app.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{const c=b.dataset.cat;S.cats=S.cats.includes(c)?S.cats.filter(x=>x!==c):[...S.cats,c];if(!S.cats.length)S.cats=[c];save();render()});
+ $('#add').onclick=()=>{S.names.push(`Player ${S.names.length+1}`);save();render();$(`#n${S.names.length-1}`)?.select()};
+ $('#impM').onclick=()=>{S.imps=Math.max(1,S.imps-1);save();render()};
+ $('#impP').onclick=()=>{S.imps=Math.min(maxImp,S.imps+1);save();render()};
+ $('#minM').onclick=()=>{S.mins=Math.max(1,S.mins-1);save();render()};
+ $('#minP').onclick=()=>{S.mins=Math.min(10,S.mins+1);save();render()};
+ $('#hint').onchange=e=>{S.hint=e.target.checked;save()};
+ $('#go').onclick=start;
+}
+function start(){
+ const ps=players(), cat=rand(S.cats), [word,hint]=rand(W[cat]);
+ const imps=shuffle(ps.map((_,i)=>i)).slice(0,S.imps);
+ S.round={cat,word,hint,imps,turn:0,shown:false,first:Math.floor(Math.random()*ps.length),end:0,votes:[],guessed:null};
+ S.screen='reveal';render();
+}
+function reveal(){
+ const R=S.round, ps=players(), i=R.turn, isImp=R.imps.includes(i);
+ const inner=R.shown
+  ? (isImp?`<div><div class="w imp">Imposter</div><p>Blend in. Don't get caught.</p>${S.hint?`<p class="small">Category: <b>${esc(R.cat)}</b> · hint: <b>${esc(R.hint)}</b></p>`:''}${R.imps.length>1?`<p class="small">${R.imps.length} imposters this round</p>`:''}</div>`
+   :`<div><p class="small" style="margin:0">${esc(R.cat)}</p><div class="w">${esc(R.word)}</div><p>Give clues, but not too obvious.</p></div>`)
+  : `<div>${SPY.replace('<svg','<svg width="110"')}<p><b>Tap to see your role</b><br>Make sure nobody else is looking.</p></div>`;
+ app.innerHTML=`<div class="panel center"><span class="tag">Player ${i+1} of ${ps.length}</span>
+  <h2 class="who">${esc(ps[i])}</h2>
+  <button type="button" class="secret ${R.shown?'on':''}" id="card" style="width:100%">${inner}</button>
+  ${R.shown?`<button class="big" type="button" id="next">${i<ps.length-1?`Hide & pass to ${esc(ps[i+1])}`:'Hide & start talking'}</button>`:`<p class="small">Pass the phone to ${esc(ps[i])}</p>`}
+ </div><div class="gap">${SKIP}</div>`;
+ $('#card').onclick=()=>{if(!R.shown){R.shown=true;render()}};
+ const n=$('#next'); if(n)n.onclick=()=>{R.shown=false;if(R.turn<ps.length-1){R.turn++;}else{R.end=Date.now()+S.mins*60000;S.screen='discuss';}render()};
+}
+function discuss(){
+ const R=S.round, ps=players();
+ app.innerHTML=`<div class="panel center"><span class="tag">Discussion</span>
+  <div class="timer" id="t" aria-live="off"></div>
+  <p><b>${esc(ps[R.first])}</b> goes first. Go around the circle: each player says one word linked to the secret.</p>
+  <p class="small">Category: ${esc(R.cat)}</p>
+  <div class="gap"><button class="big" type="button" id="v">Vote now</button><button type="button" id="add1">+1 minute</button>${SKIP}</div></div>`;
+ const t=$('#t'), up=()=>{const ms=Math.max(0,R.end-Date.now()),s=Math.ceil(ms/1000);t.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;t.classList.toggle('low',s<=15);if(!ms){t.textContent="Time's up";clearInterval(tick)}};
+ up();tick=setInterval(up,250);
+ $('#add1').onclick=()=>{R.end=Math.max(R.end,Date.now())+60000;up();if(!tick)tick=setInterval(up,250)};
+ $('#v').onclick=()=>{S.screen='vote';render()};
+}
+function vote(){
+ const R=S.round, ps=players(), need=R.imps.length;
+ app.innerHTML=`<div class="panel"><h2 style="font-size:26px">Who's the imposter?</h2>
+  <p class="small">Agree as a group, then pick ${need>1?`${need} players`:'one player'}.</p>
+  <div class="vote">${ps.map((p,i)=>`<button type="button" data-v="${i}" aria-pressed="${R.votes.includes(i)}">${esc(p)}</button>`).join('')}</div>
+  <button class="big" type="button" id="rev" ${R.votes.length!==need?'disabled style="opacity:.5"':''}>Reveal</button><div class="gap">${SKIP}</div></div>`;
+ app.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const i=+b.dataset.v;R.votes=R.votes.includes(i)?R.votes.filter(x=>x!==i):(R.votes.length<need?[...R.votes,i]:[...R.votes.slice(1),i]);render()});
+ $('#rev').onclick=()=>{if(R.votes.length===need){S.screen='result';render()}};
+}
+function award(){
+ const R=S.round, ps=players(), caught=R.imps.every(i=>R.votes.includes(i));
+ const add=(n,p)=>S.scores[n]=(S.scores[n]||0)+p;
+ if(caught&&!R.guessed) ps.forEach((n,i)=>{if(!R.imps.includes(i))add(n,1)});
+ else R.imps.forEach(i=>add(ps[i],caught?1:2));
+ R.scored=true;save();
+}
+function result(){
+ const R=S.round, ps=players(), caught=R.imps.every(i=>R.votes.includes(i));
+ const impNames=R.imps.map(i=>esc(ps[i])).join(' & ');
+ let body;
+ if(!caught){ if(!R.scored)award(); body=`<h2 class="who" style="color:var(--red)">Imposter wins</h2><p>You voted for ${R.votes.map(i=>esc(ps[i])).join(' & ')}. The imposter${R.imps.length>1?'s were':' was'} <b>${impNames}</b>.</p><p class="small">Imposter${R.imps.length>1?'s':''} +2</p>`; }
+ else if(R.guessed===null){ body=`<h2 class="who">Caught!</h2><p><b>${impNames}</b> ${R.imps.length>1?'were':'was'} the imposter.</p><p><b>Last chance:</b> the imposter guesses the secret word out loud. Were they right?</p><div class="row" style="justify-content:center"><button type="button" id="gy">Yes, guessed it</button><button type="button" id="gn">No</button></div>`; }
+ else { if(!R.scored)award(); body=R.guessed?`<h2 class="who" style="color:var(--red)">Stolen win</h2><p><b>${impNames}</b> got caught but guessed the word.</p><p class="small">Imposter +1</p>`:`<h2 class="who">Crew wins</h2><p><b>${impNames}</b> was caught and couldn't guess the word.</p><p class="small">Everyone else +1</p>`; }
+ const done=!caught||R.guessed!==null;
+ app.innerHTML=`<div class="panel center">${body}
+  ${done?`<div class="secret on" style="min-height:0"><div><p class="small" style="margin:0">The word was</p><div class="w">${esc(R.word)}</div></div></div>
+  <div class="gap"><button class="big" type="button" id="again">Next round</button><button type="button" id="sc">Scoreboard</button><button type="button" class="ghost" id="edit">Edit players</button></div>`:''}</div>`;
+ const g=(v)=>()=>{R.guessed=v;render()};
+ $('#gy')&&($('#gy').onclick=g(true)); $('#gn')&&($('#gn').onclick=g(false));
+ $('#again')&&($('#again').onclick=start);
+ $('#sc')&&($('#sc').onclick=()=>{S.back='result';S.screen='scores';render()});
+ $('#edit')&&($('#edit').onclick=()=>{S.screen='setup';render()});
+}
+function scores(){
+ const ps=players(), rows=ps.map(n=>[n,S.scores[n]||0]).sort((a,b)=>b[1]-a[1]);
+ app.innerHTML=`<div class="panel"><h2 style="font-size:26px">Scoreboard</h2>
+  <table class="score"><tbody>${rows.map(([n,s],k)=>`<tr><td>${k===0&&s>0?'👑 ':''}${esc(n)}</td><td>${s}</td></tr>`).join('')}</tbody></table>
+  <p class="small">Crew catches imposter: +1 each. Imposter escapes: +2. Caught but guesses the word: +1.</p>
+  <div class="gap"><button class="big" type="button" id="b">Back</button><button type="button" class="ghost" id="r">Reset scores</button></div></div>`;
+ $('#b').onclick=()=>{S.screen=S.back||'setup';render()};
+ $('#r').onclick=()=>{S.scores={};save();render()};
+}
+$('#scoreBtn').onclick=()=>{if(S.screen!=='scores'){S.back=S.screen;S.screen='scores';render()}};
+S=fresh();render();
+}
+</script>
+</body>
+</html>
