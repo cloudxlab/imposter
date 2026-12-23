@@ -106,18 +106,30 @@ const W={
  Places:[["Airport","gate"],["Library","quiet"],["Beach","sand"],["Hospital","waiting"],["Casino","luck"],["Zoo","cages"],["Space station","float"],["Cinema","dark"],["Submarine","deep"],["Gym","sweat"],["Castle","walls"],["Supermarket","aisle"],["Haunted house","boo"],["Campsite","tent"],["Ski resort","lift"]],
  Jobs:[["Firefighter","hose"],["Dentist","drill"],["Pilot","sky"],["Chef","kitchen"],["Teacher","class"],["Astronaut","helmet"],["Magician","trick"],["Plumber","pipes"],["Detective","clue"],["Farmer","field"],["Barber","scissors"],["Lifeguard","whistle"],["Librarian","shelf"],["Mail carrier","route"],["Judge","gavel"]],
  Things:[["Umbrella","rain"],["Toothbrush","morning"],["Candle","wax"],["Mirror","reflect"],["Backpack","straps"],["Ladder","climb"],["Headphones","ears"],["Clock","tick"],["Pillow","soft"],["Scissors","cut"],["Balloon","pop"],["Key","lock"],["Telescope","stars"],["Bicycle","pedal"],["Compass","north"]],
- Sports:[["Basketball","hoop"],["Hockey","ice"],["Tennis","net"],["Swimming","lanes"],["Cricket","wicket"],["Skiing","slope"],["Boxing","gloves"],["Golf","hole"],["Surfing","wave"],["Archery","target"],["Bowling","pins"],["Chess","checkmate"],["Yoga","mat"],["Marathon","miles"],["Volleyball","spike"]]
+ Sports:[["Basketball","hoop"],["Hockey","ice"],["Tennis","net"],["Swimming","lanes"],["Cricket","wicket"],["Skiing","slope"],["Boxing","gloves"],["Golf","hole"],["Surfing","wave"],["Archery","target"],["Bowling","pins"],["Chess","checkmate"],["Yoga","mat"],["Marathon","miles"],["Volleyball","spike"]],
+ Countries:[["Japan","sunrise"],["Egypt","ancient"],["Brazil","carnival"],["India","colors"],["Canada","maple"],["Italy","boot"],["Australia","outback"],["Mexico","fiesta"],["France","bakery"],["Kenya","safari"],["Norway","fjord"],["Greece","islands"],["China","wall"],["Peru","mountains"],["Ireland","green"]],
+ Vehicles:[["Helicopter","rotor"],["Tractor","farm"],["Ambulance","siren"],["Sailboat","wind"],["Skateboard","tricks"],["Hot air balloon","drift"],["Train","tracks"],["Motorcycle","helmet"],["Rocket","launch"],["Taxi","fare"],["Canoe","paddle"],["Bulldozer","dirt"],["Scooter","kick"],["Cable car","ropes"],["Double-decker bus","stairs"]],
+ Clothes:[["Raincoat","wet"],["Sneakers","laces"],["Tuxedo","formal"],["Pajamas","bedtime"],["Scarf","neck"],["Swimsuit","pool"],["Mittens","thumbs"],["Sombrero","brim"],["Hoodie","cozy"],["Apron","cooking"],["Wedding dress","veil"],["Flip-flops","summer"],["Tie","knot"],["Overalls","straps"],["Sunglasses","bright"]],
+ Music:[["Guitar","strings"],["Drums","beat"],["Piano","keys"],["Violin","bow"],["Trumpet","brass"],["Harmonica","pocket"],["Karaoke","microphone"],["Orchestra","conductor"],["DJ","mix"],["Saxophone","jazz"],["Choir","voices"],["Lullaby","sleep"],["Tambourine","shake"],["Bagpipes","kilt"],["Ukulele","small"]],
+ Nature:[["Volcano","lava"],["Rainbow","colors"],["Waterfall","splash"],["Thunderstorm","loud"],["Glacier","frozen"],["Desert","dunes"],["Jungle","vines"],["Tornado","spin"],["Coral reef","underwater"],["Cave","echo"],["Snowflake","unique"],["Sunset","evening"],["Earthquake","shake"],["Moon","tides"],["Mushroom","forest"]],
+ Hobbies:[["Gardening","soil"],["Fishing","patience"],["Knitting","yarn"],["Photography","lens"],["Baking","oven"],["Camping","outdoors"],["Painting","brush"],["Gaming","controller"],["Dancing","rhythm"],["Hiking","trail"],["Magic tricks","sleeve"],["Puzzles","pieces"],["Rock climbing","grip"],["Birdwatching","binoculars"],["Origami","fold"]],
+ Party:[["Birthday","candles"],["Wedding","vows"],["Halloween","costume"],["New Year","countdown"],["Picnic","blanket"],["Sleepover","sleeping bag"],["Graduation","cap"],["Fireworks","sky"],["Piñata","candy"],["Barbecue","grill"],["Baby shower","gifts"],["Treasure hunt","map"],["Concert","crowd"],["Talent show","stage"],["Pool party","splash"]],
+ Fantasy:[["Dragon","fire"],["Wizard","spell"],["Mermaid","tail"],["Unicorn","horn"],["Vampire","fangs"],["Ghost","sheet"],["Robot","metal"],["Alien","planet"],["Pirate","treasure"],["Ninja","stealth"],["Zombie","slow"],["Fairy","wings"],["Superhero","cape"],["Genie","lamp"],["Time machine","past"]]
 };
 const CATS=Object.keys(W);
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S, tick=null;
 const save=()=>{try{localStorage.setItem('imposter-setup',JSON.stringify(S))}catch(e){}};
+// Saved category choices, plus any category added since the player's last visit (switched on).
+const pickCats=d=>{const saved=(d.cats||[]).filter(c=>W[c]);if(!saved.length)return CATS.slice();
+ const known=d.known||['Animals','Food','Places','Jobs','Things','Sports'];
+ return [...saved,...CATS.filter(c=>!known.includes(c)&&!saved.includes(c))]};
 const fresh=()=>{let d={};try{d=JSON.parse(localStorage.getItem('imposter-setup')||'{}')||{}}catch(e){}
  let screen=d.screen||'setup';
  if(!['setup','reveal','discuss','vote','result','scores'].includes(screen)||(screen!=='setup'&&screen!=='scores'&&!d.round))screen='setup';
  if(d.round)d.round.shown=false; // never reopen on a visible secret
- return {screen,back:d.back||'setup',names:d.names||['Player 1','Player 2','Player 3','Player 4'],imps:d.imps||1,cats:(d.cats||[]).filter(c=>W[c]).length?d.cats.filter(c=>W[c]):CATS.slice(),hint:d.hint??true,mins:d.mins||3,scores:d.scores||{},round:d.round||null}};
+ return {screen,back:d.back||'setup',names:d.names||['Player 1','Player 2','Player 3','Player 4'],imps:d.imps||1,cats:pickCats(d),known:CATS.slice(),hint:d.hint??true,mins:d.mins||3,scores:d.scores||{},round:d.round||null}};
 const SKIP=`<div class="skipw"><button type="button" class="skip" id="skip">Skip round</button><div class="conf" id="conf" hidden><p><b>Skip this round?</b> A new word and imposter are picked. No points are awarded.</p><div class="row"><button type="button" class="yes" id="skipY">Skip</button><button type="button" id="skipN">Cancel</button></div></div></div>`;
 const rand=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
